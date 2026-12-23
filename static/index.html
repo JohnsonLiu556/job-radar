@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Radar — PM, Program &amp; Analyst Job Intelligence</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">◎</div>
+        <div>
+          <h1>Job Radar</h1>
+          <p class="subtitle">Entry-Level · All Industries · Resume-Matched</p>
+        </div>
+      </div>
+
+      <div class="topbar-stats">
+        <div class="stat-pill"><span class="dot dot-green"></span><strong id="stat-entry-jobs">0</strong> US entry-level <span class="muted">(<span id="stat-jobs">0</span> total)</span></div>
+        <div class="stat-pill"><strong id="stat-companies">0</strong> sources</div>
+        <div class="stat-pill" id="stat-resume-pill">No resume uploaded</div>
+        <div class="stat-pill muted" id="stat-last-scraped">Never scraped</div>
+        <label class="auto-switch" id="auto-scrape-wrap" title="Automatically scrape all sources on schedule">
+          <input id="toggle-auto-scrape" type="checkbox" checked />
+          <span class="switch-slider"></span>
+          <span class="switch-text" id="auto-scrape-label">Auto 15m: ON</span>
+        </label>
+        <button id="btn-scrape-now" class="btn btn-primary">
+          <span class="btn-label">Scrape Now</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="jobs" role="tab">Job Feed &amp; Matches <span class="badge" id="badge-top-matches">0</span></button>
+      <button class="tab" data-tab="resume" role="tab">My Resume &amp; ATS Audit</button>
+      <button class="tab" data-tab="tailor" role="tab">ATS Tailor Studio</button>
+      <button class="tab" data-tab="settings" role="tab">Sources &amp; Settings</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- TAB 1: JOB FEED & MATCHES -->
+    <section id="tab-jobs" class="tab-panel active">
+      <div id="no-resume-banner" class="banner hidden">
+        <div>
+          <strong>Upload your resume to unlock match scoring.</strong>
+          <span>Job Radar will score every PM, Project/Program, and Analyst role against your skills and experience.</span>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="switchTab('resume')">Upload Resume</button>
+      </div>
+
+      <div class="filters-bar card">
+        <input id="filter-q" type="search" placeholder="Search title, company, skill, location..." />
+        <select id="filter-exp" title="Experience Level Filter">
+          <option value="entry" selected>Entry-Level &amp; New Grad (0 yrs)</option>
+          <option value="new_grad">Strict New Grad / APM Only</option>
+          <option value="entry_with_intern">Entry-Level + Internships</option>
+          <option value="intern">Internships Only</option>
+          <option value="all">All Levels (incl. Mid/Senior)</option>
+        </select>
+        <select id="filter-industry" title="Industry">
+          <option value="all">All Industries</option>
+          <option value="Tech">Tech</option>
+          <option value="Healthcare">Healthcare</option>
+          <option value="Oil & Energy">Oil &amp; Energy</option>
+          <option value="Finance">Finance</option>
+          <option value="Aerospace & Industrial">Aerospace &amp; Industrial</option>
+          <option value="Consumer">Consumer</option>
+          <option value="Media & Gaming">Media &amp; Gaming</option>
+          <option value="Consulting">Consulting</option>
+          <option value="Other">Other</option>
+        </select>
+        <select id="filter-stage" title="Funding Stage / Series Round">
+          <option value="all">All Stages</option>
+          <option value="Seed">Seed</option>
+          <option value="Series A">Series A</option>
+          <option value="Series B">Series B</option>
+          <option value="Series C">Series C</option>
+          <option value="Series D+">Series D+</option>
+          <option value="Startup">Startup (VC)</option>
+          <option value="Growth / Public">Growth / Public</option>
+        </select>
+        <select id="filter-category">
+          <option value="all">All Role Types</option>
+          <option value="Product Manager">Product Manager</option>
+          <option value="Program Manager">Program Manager</option>
+          <option value="Project Manager">Project Manager</option>
+          <option value="Analyst">Analyst</option>
+          <option value="UX / Design / Research">UX / Design / Research</option>
+          <option value="Solutions / Consulting">Solutions / Consulting</option>
+          <option value="Data / ML / AI">Data / ML / AI</option>
+          <option value="Software / Engineering">Software / Engineering</option>
+          <option value="Operations">Operations</option>
+          <option value="Healthcare / Clinical">Healthcare / Clinical</option>
+          <option value="Strategy & Ops">Strategy &amp; Ops</option>
+          <option value="Other">Other</option>
+        </select>
+        <select id="filter-age" title="Posted within">
+          <option value="2" selected>Last 2 days (48h)</option>
+          <option value="7">Last 7 days</option>
+          <option value="14">Last 14 days</option>
+          <option value="30">Last 30 days</option>
+          <option value="0">Any time</option>
+        </select>
+        <select id="filter-status">
+          <option value="all">Active Feed</option>
+          <option value="new">New</option>
+          <option value="saved">Saved</option>
+          <option value="applied">Applied</option>
+          <option value="dismissed">Dismissed</option>
+        </select>
+        <select id="filter-sort">
+          <option value="score">Sort: Best Match</option>
+          <option value="newest">Sort: Newest</option>
+          <option value="company">Sort: Company</option>
+        </select>
+        <label class="toggle-chip">
+          <input id="filter-us-only" type="checkbox" checked /> US only
+        </label>
+        <label class="toggle-chip">
+          <input id="filter-remote" type="checkbox" /> Remote only
+        </label>
+        <label class="range-chip">
+          Min score: <strong id="filter-min-score-val">0</strong>%
+          <input id="filter-min-score" type="range" min="0" max="90" step="5" value="0" />
+        </label>
+        <button id="btn-llm-rerank" class="btn btn-ghost btn-sm hidden" title="Deep LLM reranking of top 15 matches">AI Rerank Top 15</button>
+      </div>
+
+      <div class="feed-meta">
+        <span id="feed-count">Showing 0 jobs</span>
+        <span class="muted">Status counts — Saved: <strong id="meta-saved">0</strong> · Applied: <strong id="meta-applied">0</strong></span>
+      </div>
+
+      <div id="jobs-list" class="jobs-list"></div>
+    </section>
+
+    <!-- TAB 2: RESUME & ATS AUDIT -->
+    <section id="tab-resume" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Upload Resume</h2>
+          <p class="muted">Supports <strong>.pdf</strong>, <strong>.docx</strong>, or <strong>.txt</strong>. Processed locally; optionally sent to your own API key only if configured in Settings.</p>
+
+          <div id="dropzone" class="dropzone">
+            <input id="resume-file-input" type="file" accept=".pdf,.docx,.txt,.md" hidden />
+            <div class="dropzone-icon">↑</div>
+            <p><strong>Drop your resume here</strong> or <button type="button" class="link-btn" onclick="document.getElementById('resume-file-input').click()">browse files</button></p>
+            <span class="muted small">Max 10 MB · Single-column text PDF or DOCX recommended</span>
+          </div>
+
+          <div class="divider"><span>OR PASTE RESUME TEXT</span></div>
+
+          <textarea id="resume-paste" rows="8" placeholder="Paste your full resume text here..."></textarea>
+          <div class="row-right">
+            <button id="btn-save-pasted-resume" class="btn btn-primary">Parse &amp; Audit Text</button>
+          </div>
+        </div>
+
+        <div class="card" id="ats-audit-card">
+          <div class="audit-header">
+            <div>
+              <h2>ATS Parseability Audit</h2>
+              <p class="muted" id="resume-filename-label">No active resume yet</p>
+            </div>
+            <div class="score-ring" id="ats-score-ring">
+              <span id="ats-score-value">—</span>
+              <small>/ 100</small>
+            </div>
+          </div>
+
+          <div class="mini-stats" id="resume-mini-stats"></div>
+          <div id="ats-checks-list" class="checks-list">
+            <p class="muted">Upload or paste a resume to inspect formatting hazards, standard headings, word count, and quantified impact.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2 mt-16" id="resume-parsed-section" style="display:none;">
+        <div class="card">
+          <h3>Extracted PM / Program / Analyst Skills</h3>
+          <div id="resume-skills-chips" class="chips"></div>
+        </div>
+        <div class="card">
+          <h3>Parsed Experience Bullets (<span id="bullet-count-label">0</span>)</h3>
+          <ul id="resume-bullets-list" class="bullets-preview"></ul>
+        </div>
+      </div>
+
+      <div class="card mt-16" id="resume-suggestions-card" style="display:none;">
+        <div class="section-head">
+          <div>
+            <h2>Outside Your Radar — Suggested Adjacent Roles</h2>
+            <p class="muted small">Entry-level tech roles outside your current PM / Project / Analyst keywords that your resume strongly qualifies for.</p>
+          </div>
+        </div>
+        <div id="suggestions-grid" class="suggestions-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ATS TAILOR STUDIO -->
+    <section id="tab-tailor" class="tab-panel">
+      <div class="grid-tailor">
+        <div class="card">
+          <h2>Target Job Description</h2>
+          <p class="muted">Click <strong>Tailor Resume</strong> on any job in your feed, or paste any job description below.</p>
+          <div class="form-group">
+            <label for="tailor-title">Target Role Title</label>
+            <input id="tailor-title" type="text" placeholder="e.g., Senior Product Manager, Growth" />
+          </div>
+          <div class="form-group">
+            <label for="tailor-company">Company (optional)</label>
+            <input id="tailor-company" type="text" placeholder="e.g., Stripe" />
+          </div>
+          <div class="form-group">
+            <label for="tailor-jd">Job Description</label>
+            <textarea id="tailor-jd" rows="12" placeholder="Paste the full job description here..."></textarea>
+          </div>
+          <button id="btn-run-tailor" class="btn btn-primary w-full">Analyze &amp; Generate Suggestions</button>
+
+          <div class="mt-16">
+            <h3>Recent Tailoring Reports</h3>
+            <div id="tailor-history-list" class="history-list"></div>
+          </div>
+        </div>
+
+        <div class="card" id="tailor-output-card">
+          <div id="tailor-empty" class="empty-state">
+            <p class="empty-title">Ready to tailor your resume</p>
+            <p class="muted">Select a job from the feed or paste a job description to see exact keyword matches, wording gaps, true gaps (no fabrication), summary rewrite, and bullet-by-bullet suggestions.</p>
+          </div>
+
+          <div id="tailor-results" class="hidden">
+            <div class="tailor-header">
+              <div>
+                <h2 id="tr-title">Role</h2>
+                <p class="muted" id="tr-subtitle"></p>
+              </div>
+              <div class="tailor-scores">
+                <div class="score-box">
+                  <small>Current Match</small>
+                  <strong id="tr-score-now">0%</strong>
+                </div>
+                <span class="arrow">→</span>
+                <div class="score-box highlight">
+                  <small>Projected</small>
+                  <strong id="tr-score-proj">0%</strong>
+                </div>
+                <button id="btn-export-docx" class="btn btn-primary btn-sm">Download .docx</button>
+              </div>
+            </div>
+
+            <div class="gap-grid">
+              <div class="gap-panel">
+                <h4>✓ Exact Matches</h4>
+                <div id="tr-exact" class="chips"></div>
+              </div>
+              <div class="gap-panel">
+                <h4>~ Wording Gaps (You Have Related Skills)</h4>
+                <div id="tr-wording" class="stack-sm"></div>
+              </div>
+              <div class="gap-panel">
+                <h4>? True Gaps (Do NOT Fabricate)</h4>
+                <ul id="tr-true-gaps" class="true-gaps-list"></ul>
+              </div>
+            </div>
+
+            <div class="mt-16">
+              <div class="section-head">
+                <h3>Tailored Summary</h3>
+                <button class="btn btn-ghost btn-sm" onclick="copyTextById('tr-summary-edit')">Copy Summary</button>
+              </div>
+              <textarea id="tr-summary-edit" rows="3"></textarea>
+            </div>
+
+            <div class="mt-16">
+              <h3>Bullet-by-Bullet Rewrites</h3>
+              <p class="muted small">Edit any suggestion or uncheck to keep your original bullet when exporting to .docx.</p>
+              <div id="tr-bullets" class="rewrite-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SOURCES & SETTINGS -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Add Company Career Page</h2>
+          <p class="muted">Paste any company's career page URL (auto-detects Greenhouse, Lever, Ashby, JSON-LD, or HTML links) or enter an ATS board slug like <code>stripe</code> or <code>notion</code>.</p>
+          <form id="form-add-company" class="add-company-form">
+            <input id="comp-name" type="text" placeholder="Company name (optional)" />
+            <input id="comp-url" type="text" required placeholder="https://boards.greenhouse.io/company or career page URL" />
+            <select id="comp-ats">
+              <option value="">Auto-detect</option>
+              <option value="greenhouse">Greenhouse</option>
+              <option value="lever">Lever</option>
+              <option value="ashby">Ashby</option>
+              <option value="workday">Workday</option>
+              <option value="smartrecruiters">SmartRecruiters</option>
+              <option value="generic">Generic Career Page</option>
+            </select>
+            <select id="comp-industry">
+              <option value="Tech">Tech</option>
+              <option value="Healthcare">Healthcare</option>
+              <option value="Oil & Energy">Oil &amp; Energy</option>
+              <option value="Finance">Finance</option>
+              <option value="Aerospace & Industrial">Aerospace &amp; Industrial</option>
+              <option value="Consumer">Consumer</option>
+              <option value="Media & Gaming">Media &amp; Gaming</option>
+              <option value="Consulting">Consulting</option>
+              <option value="Other">Other</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Add Source</button>
+          </form>
+
+          <div class="divider"><span>VC PORTFOLIO STARTUP IMPORTER (ALL SERIES ROUNDS)</span></div>
+          <p class="muted small">Pick a top VC firm (or paste any Getro/VC portfolio job board URL) to auto-discover their Seed → Series D+ startups' Greenhouse/Lever/Ashby boards and scrape them.</p>
+          <form id="form-vc-import" class="add-company-form">
+            <select id="vc-preset">
+              <option value="https://jobs.initialized.com/jobs|Initialized Capital">Initialized Capital (50+ startups)</option>
+              <option value="https://jobs.craftventures.com/jobs|Craft Ventures">Craft Ventures</option>
+              <option value="https://jobs.sapphireventures.com/jobs|Sapphire Ventures">Sapphire Ventures</option>
+              <option value="https://jobs.ggvc.com/jobs|GGV / Granite Asia">GGV / Granite Asia</option>
+              <option value="https://jobs.scalevp.com/jobs|Scale Venture Partners">Scale Venture Partners</option>
+              <option value="https://jobs.thrivecap.com/jobs|Thrive Capital">Thrive Capital</option>
+              <option value="https://jobs.menlovc.com/jobs|Menlo Ventures">Menlo Ventures</option>
+              <option value="https://jobs.foundationcapital.com/jobs|Foundation Capital">Foundation Capital</option>
+              <option value="https://jobs.trueventures.com/jobs|True Ventures">True Ventures</option>
+              <option value="https://jobs.luxcapital.com/jobs|Lux Capital">Lux Capital</option>
+              <option value="https://jobs.nfx.com/jobs|NFX">NFX</option>
+              <option value="https://jobs.battery.com/jobs|Battery Ventures">Battery Ventures</option>
+              <option value="https://jobs.8vc.com/jobs|8VC">8VC</option>
+              <option value="https://jobs.insightpartners.com/jobs|Insight Partners">Insight Partners</option>
+              <option value="https://jobs.accel.com/jobs|Accel">Accel</option>
+              <option value="https://jobs.generalcatalyst.com/jobs|General Catalyst">General Catalyst</option>
+              <option value="https://jobs.khoslaventures.com/jobs|Khosla Ventures">Khosla Ventures</option>
+              <option value="https://jobs.greylock.com/jobs|Greylock">Greylock</option>
+              <option value="https://jobs.a16z.com/jobs|a16z">a16z</option>
+              <option value="custom">Custom VC Board URL...</option>
+            </select>
+            <input id="vc-custom-url" type="text" placeholder="Optional custom VC board URL" style="display:none;" />
+            <button type="submit" id="btn-vc-import" class="btn btn-primary">Import Startups &amp; Scrape</button>
+          </form>
+
+          <div class="mt-16">
+            <h3>Tracked Sources (<span id="sources-count">0</span>)</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Company</th>
+                    <th>Industry</th>
+                    <th>ATS / Source</th>
+                    <th>Jobs</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="companies-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Scraping &amp; AI Settings</h2>
+          <form id="form-settings">
+            <div class="form-group">
+              <label for="set-interval">Auto-scrape interval (minutes)</label>
+              <input id="set-interval" type="number" min="5" max="1440" value="30" />
+              <small class="muted">Recommended: 15–60 minutes to stay polite and avoid rate limits.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="set-max-age">Max job age (days)</label>
+              <input id="set-max-age" type="number" min="0" max="365" value="2" />
+              <small class="muted">Set to <strong>2</strong> for jobs posted in the last 48 hours (<code>0</code> = any time).</small>
+            </div>
+
+            <div class="form-group">
+              <label for="set-max-years">Max required years of experience</label>
+              <input id="set-max-years" type="number" min="0" max="15" value="0" />
+              <small class="muted">Set to <strong>0</strong> to strictly hide any role requiring 1+ years of experience.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="set-default-exp">Default experience filter</label>
+              <select id="set-default-exp">
+                <option value="entry">Entry-Level &amp; New Grad (0 yrs)</option>
+                <option value="new_grad">Strict New Grad / APM Only</option>
+                <option value="entry_with_intern">Entry-Level + Internships</option>
+                <option value="intern">Internships Only</option>
+                <option value="all">All Levels (incl. Mid/Senior)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="toggle-row">
+                <input id="set-us-only" type="checkbox" checked />
+                <span>US locations only by default</span>
+              </label>
+            </div>
+
+            <div class="form-group">
+              <label class="toggle-row">
+                <input id="set-filter-roles" type="checkbox" />
+                <span>Restrict scraping to keyword list only (uncheck to scrape ALL roles and let your resume score them)</span>
+              </label>
+            </div>
+
+            <div class="form-group">
+              <label for="set-keywords">Target role keywords (one per line)</label>
+              <textarea id="set-keywords" rows="6"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="set-excluded-keywords">Blocked / excluded keywords (one per line)</label>
+              <textarea id="set-excluded-keywords" rows="5" placeholder="investment banking&#10;private equity&#10;warehouse associate"></textarea>
+              <small class="muted">Jobs whose titles match any blocked phrase are hidden from the feed, stats, and Discord alerts.</small>
+            </div>
+
+            <div class="divider"><span>DISCORD ALERTS</span></div>
+
+            <div class="form-group">
+              <label for="set-discord-webhook">Discord Webhook URL</label>
+              <input id="set-discord-webhook" type="password" placeholder="https://discord.com/api/webhooks/..." />
+              <small class="muted" id="set-discord-status">No webhook configured. Create one in Discord: Server Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="set-discord-min-score">Min match score for Discord alerts (%)</label>
+              <input id="set-discord-min-score" type="number" min="0" max="100" value="0" />
+            </div>
+
+            <div class="form-group">
+              <button type="button" id="btn-test-discord" class="btn btn-ghost btn-sm">Send Test Alert to Discord</button>
+            </div>
+
+            <div class="divider"><span>GOOGLE FOR JOBS (JSEARCH / RAPIDAPI)</span></div>
+
+            <div class="form-group">
+              <label for="set-jsearch-key">RapidAPI Key (JSearch)</label>
+              <input id="set-jsearch-key" type="password" placeholder="Paste your X-RapidAPI-Key here" />
+              <small class="muted" id="set-jsearch-status">No JSearch key stored. Free tier (~200 req/mo) searches LinkedIn, Indeed, Glassdoor &amp; company sites via Google for Jobs.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="set-jsearch-interval">JSearch poll interval (hours)</label>
+              <input id="set-jsearch-interval" type="number" min="1" max="72" value="12" />
+              <small class="muted">Default <strong>12h</strong> (2×/day) with 3 queries = ~180 req/mo (stays inside the free tier).</small>
+            </div>
+
+            <div class="form-group">
+              <label for="set-jsearch-queries">JSearch queries (one per line)</label>
+              <textarea id="set-jsearch-queries" rows="4"></textarea>
+            </div>
+
+            <div class="form-group">
+              <button type="button" id="btn-run-jsearch" class="btn btn-ghost btn-sm">Run JSearch Now</button>
+            </div>
+
+            <div class="divider"><span>OPTIONAL LLM UPGRADE</span></div>
+
+            <div class="form-group">
+              <label for="set-llm-provider">LLM Provider</label>
+              <select id="set-llm-provider">
+                <option value="none">None (built-in deterministic engine)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="set-llm-key">API Key</label>
+              <input id="set-llm-key" type="password" placeholder="Leave blank to keep existing key" />
+              <small class="muted" id="set-llm-key-status">No key stored</small>
+            </div>
+
+            <div class="form-group">
+              <label for="set-llm-model">Model override (optional)</label>
+              <input id="set-llm-model" type="text" placeholder="Default: gemini-2.5-flash or gpt-4o-mini" />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-full">Save Settings</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- JD MODAL -->
+  <div id="jd-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" onclick="closeJdModal()"></div>
+    <div class="modal-content card">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-job-title">Job Title</h2>
+          <p class="muted" id="modal-job-meta"></p>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="closeJdModal()">✕ Close</button>
+      </div>
+      <div id="modal-job-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="modal-btn-tailor" class="btn btn-primary">Tailor Resume for This Role</button>
+        <a id="modal-btn-apply" class="btn btn-ghost" target="_blank" rel="noopener noreferrer">Open Application Page ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
